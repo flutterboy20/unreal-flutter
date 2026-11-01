@@ -26,8 +26,11 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/gyro-portal/
     - assets/designs/look-at-me/
     - assets/designs/dream-journal/
     - assets/designs/vinyl-constellation/
     - assets/designs/needle-drop/
   uses-material-design: true
+  shaders:
+    - shaders/gyro_portal/portal.frag

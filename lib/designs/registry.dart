@@ -1,4 +1,5 @@
 import '../core/design_entry.dart';
+import 'gyro_portal/design.dart' as gyro_portal;
 import 'look_at_me/design.dart' as look_at_me;
 import 'dream_journal/design.dart' as dream_journal;
 import 'vinyl_constellation/design.dart' as vinyl_constellation;
@@ -6,6 +7,7 @@ import 'needle_drop/design.dart' as needle_drop;
 
 /// Every design in the gallery, newest first.
 final List<DesignEntry> designs = [
+  gyro_portal.entry,
   look_at_me.entry,
   dream_journal.entry,
   vinyl_constellation.entry,
