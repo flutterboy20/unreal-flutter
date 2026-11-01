@@ -26,6 +26,7 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/zipper-unlock/
     - assets/designs/bookmark-warp/
     - assets/designs/gyro-portal/
     - assets/designs/look-at-me/
