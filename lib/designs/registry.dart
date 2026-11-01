@@ -1,8 +1,10 @@
 import '../core/design_entry.dart';
+import 'vinyl_constellation/design.dart' as vinyl_constellation;
 import 'needle_drop/design.dart' as needle_drop;
 
 /// Every design in the gallery, newest first.
 final List<DesignEntry> designs = [
+  vinyl_constellation.entry,
   needle_drop.entry,
 ];
 
