@@ -26,6 +26,7 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/spiral-showcase/
     - assets/designs/crowd-connect/
     - assets/designs/zipper-unlock/
     - assets/designs/bookmark-warp/
