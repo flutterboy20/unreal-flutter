@@ -26,6 +26,7 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/dream-journal/
     - assets/designs/vinyl-constellation/
     - assets/designs/needle-drop/
   uses-material-design: true
