@@ -7,8 +7,8 @@ phone and shared one at a time.
 ## Run
 
 ```bash
-fvm flutter pub get
-fvm flutter run --release
+flutter pub get
+flutter run --release
 ```
 
 Tap ▶ on a gallery tile to loop that design's scripted showcase, ready for the
