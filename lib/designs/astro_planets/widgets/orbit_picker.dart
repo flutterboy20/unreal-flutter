@@ -22,6 +22,7 @@ class OrbitPicker extends StatelessWidget {
     required this.name,
     required this.onPrev,
     required this.onNext,
+    required this.onOpen,
   });
 
   static const height = 230.0;
@@ -34,6 +35,9 @@ class OrbitPicker extends StatelessWidget {
   final String name;
   final VoidCallback onPrev;
   final VoidCallback onNext;
+
+  /// Tapping the label flies into the planet.
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -64,10 +68,20 @@ class OrbitPicker extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            top: arcTop + AstroPlanetsSpace.labelBelowTop - 8,
+            top: arcTop + AstroPlanetsSpace.labelBelowTop - 16,
             child: FadeTransition(
               opacity: labelIn,
-              child: Center(child: _PlanetLabel(name: name)),
+              child: Center(
+                child: Pressable(
+                  key: AstroPlanetsKeys.label,
+                  scale: 0.92,
+                  onTap: onOpen,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: _PlanetLabel(name: name),
+                  ),
+                ),
+              ),
             ),
           ),
         ],

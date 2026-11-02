@@ -131,3 +131,50 @@ class _Word {
   final String text;
   final List<double> advances;
 }
+
+/// Blocky grey pixel noise in the title column that flickers and clears just
+/// before the letters scramble in (GIF 8.9–9.4 s).
+class TitleNoise extends StatelessWidget {
+  const TitleNoise({super.key, required this.progress, required this.height});
+
+  final Animation<double> progress;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(size: Size(96, height), painter: _NoisePainter(progress)),
+      ),
+    );
+  }
+}
+
+class _NoisePainter extends CustomPainter {
+  _NoisePainter(this.progress) : super(repaint: progress);
+
+  final Animation<double> progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = progress.value;
+    if (t <= 0 || t >= 1) return;
+    final strength = t < 0.3 ? t / 0.3 : (1 - t) / 0.7;
+    final frame = (t * 18).floor();
+    const cell = 7.0;
+    final cols = (size.width / cell).floor();
+    final rows = (size.height / cell).floor();
+    final paint = Paint();
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < cols; x++) {
+        final h = ((x * 73856093) ^ (y * 19349663) ^ (frame * 83492791)) & 0xFF;
+        if (h > 70 * strength) continue;
+        paint.color = AstroPlanetsColors.title.withValues(alpha: 0.12 + 0.25 * (h / 255));
+        canvas.drawRect(Rect.fromLTWH(x * cell, y * cell, cell - 1, cell - 1), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NoisePainter old) => old.progress != progress;
+}

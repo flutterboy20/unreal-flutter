@@ -28,6 +28,7 @@ flutter:
   assets:
     - assets/designs/astro-planets/
     - assets/designs/astro-planets/planets/
+    - assets/designs/astro-planets/article/
     - assets/designs/spiral-showcase/
     - assets/designs/crowd-connect/
     - assets/designs/zipper-unlock/
