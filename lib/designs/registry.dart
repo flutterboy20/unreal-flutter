@@ -1,4 +1,5 @@
 import '../core/design_entry.dart';
+import 'astro_planets/design.dart' as astro_planets;
 import 'spiral_showcase/design.dart' as spiral_showcase;
 import 'crowd_connect/design.dart' as crowd_connect;
 import 'zipper_unlock/design.dart' as zipper_unlock;
@@ -11,6 +12,7 @@ import 'needle_drop/design.dart' as needle_drop;
 
 /// Every design in the gallery, newest first.
 final List<DesignEntry> designs = [
+  astro_planets.entry,
   spiral_showcase.entry,
   crowd_connect.entry,
   zipper_unlock.entry,

@@ -26,6 +26,8 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/astro-planets/
+    - assets/designs/astro-planets/planets/
     - assets/designs/spiral-showcase/
     - assets/designs/crowd-connect/
     - assets/designs/zipper-unlock/
