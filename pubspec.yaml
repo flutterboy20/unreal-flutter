@@ -26,6 +26,7 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/receipt-printer/
     - assets/designs/digit-orb/
     - assets/designs/astro-planets/
     - assets/designs/astro-planets/planets/
