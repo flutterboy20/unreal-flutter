@@ -26,6 +26,7 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/digit-orb/
     - assets/designs/astro-planets/
     - assets/designs/astro-planets/planets/
     - assets/designs/astro-planets/article/
