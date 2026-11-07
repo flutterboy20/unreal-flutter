@@ -58,6 +58,9 @@ class OrbEngine extends ChangeNotifier {
   /// Accumulated outward travel of the ambient dust, px; speeds up in bursts.
   double dust = 0;
 
+  /// Angle of the light circulating around the ring, radians.
+  double ringPhase = -math.pi * 0.75;
+
   double rotY = 0.4;
   double rotX = baseTilt;
   static const baseTilt = 0.22;
@@ -100,6 +103,9 @@ class OrbEngine extends ChangeNotifier {
     }
     sparks.removeWhere((s) => time - s.born > s.life);
     dust += dt * (6 + 150 * energy);
+    final s = successTime;
+    final rush = s != null ? _bell(s / 1.6) : energy;
+    ringPhase += dt * (1.15 + 3.2 * rush);
     notifyListeners();
   }
 

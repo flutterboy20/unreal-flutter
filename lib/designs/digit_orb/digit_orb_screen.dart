@@ -9,6 +9,8 @@ import 'showcase.dart';
 import 'theme.dart';
 import 'widgets/code_box.dart';
 import 'widgets/contact_link.dart';
+import 'widgets/digit_atlas.dart';
+import 'widgets/floating_digits.dart';
 import 'widgets/keypad.dart';
 import 'widgets/orb_stage.dart';
 import 'widgets/spark_field.dart';
@@ -24,6 +26,7 @@ class _DigitOrbScreenState extends State<DigitOrbScreen> with SingleTickerProvid
   static const _start = ['1', '4', '4', '6', ''];
 
   final _engine = OrbEngine();
+  final _atlas = DigitAtlas();
   late final Ticker _ticker;
   List<String> _code = List.of(_start);
   bool _keypad = false;
@@ -39,6 +42,7 @@ class _DigitOrbScreenState extends State<DigitOrbScreen> with SingleTickerProvid
   void dispose() {
     _ticker.dispose();
     _engine.dispose();
+    _atlas.dispose();
     super.dispose();
   }
 
@@ -97,6 +101,7 @@ class _DigitOrbScreenState extends State<DigitOrbScreen> with SingleTickerProvid
     final width = MediaQuery.sizeOf(context).width;
     final rowW = DigitOrbSpace.boxW * 5 + DigitOrbSpace.boxGap * 4;
     final active = _activeIndex;
+    final orbCenter = Offset(width / 2, pad.top + DigitOrbSpace.top + DigitOrbSpace.orb / 2);
 
     Widget enter(Widget child, int i) => child
         .animate(delay: DigitOrbMotion.textDelay + DigitOrbMotion.stagger * (i * 1.6))
@@ -114,11 +119,14 @@ class _DigitOrbScreenState extends State<DigitOrbScreen> with SingleTickerProvid
               child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _closeKeypad),
             ),
             Positioned.fill(
-              child: SparkField(
+              child: FloatingDigits(
                 engine: _engine,
-                center: Offset(width / 2, pad.top + DigitOrbSpace.top + DigitOrbSpace.orb / 2),
+                atlas: _atlas,
+                center: orbCenter,
+                ringRadius: DigitOrbSpace.orb / 2,
               ),
             ),
+            Positioned.fill(child: SparkField(engine: _engine, center: orbCenter)),
             Positioned(
               top: pad.top,
               left: 0,
@@ -126,7 +134,7 @@ class _DigitOrbScreenState extends State<DigitOrbScreen> with SingleTickerProvid
               child: Column(
                 children: [
                   const SizedBox(height: DigitOrbSpace.top),
-                  OrbStage(key: DigitOrbKeys.stage, engine: _engine),
+                  OrbStage(key: DigitOrbKeys.stage, engine: _engine, atlas: _atlas),
                   const SizedBox(height: DigitOrbSpace.orbToTitle),
                   enter(
                     AnimatedSwitcher(

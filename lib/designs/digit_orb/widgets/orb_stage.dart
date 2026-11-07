@@ -4,48 +4,25 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../orb_engine.dart';
 import '../theme.dart';
+import 'digit_atlas.dart';
 
-/// The glass circle: a rotating sphere of digits with a light orb at its core.
-/// Drag to spin it, tap to set off a burst.
-class OrbStage extends StatefulWidget {
-  const OrbStage({super.key, required this.engine});
+/// The glass circle: a rotating sphere of digits inside a ring with a light
+/// that circulates around it. Drag to spin it, tap to set off a light sweep.
+class OrbStage extends StatelessWidget {
+  const OrbStage({super.key, required this.engine, required this.atlas});
 
   final OrbEngine engine;
+  final DigitAtlas atlas;
 
-  @override
-  State<OrbStage> createState() => _OrbStageState();
-}
-
-class _OrbStageState extends State<OrbStage> {
-  ui.Image? _atlas;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.engine.radius = DigitOrbSpace.orb / 2 * 0.8;
-    _atlas = _DigitAtlas.build();
-    // Rebake once Inter has loaded, so the sphere never keeps fallback glyphs.
-    GoogleFonts.pendingFonts().then((_) {
-      if (!mounted) return;
-      final old = _atlas;
-      setState(() => _atlas = _DigitAtlas.build());
-      old?.dispose();
-    });
-  }
-
-  @override
-  void dispose() {
-    _atlas?.dispose();
-    super.dispose();
-  }
+  /// Sphere radius as a share of the ring radius: digits sit close to the ring.
+  static const fill = 0.9;
 
   @override
   Widget build(BuildContext context) {
-    final engine = widget.engine;
+    engine.radius = DigitOrbSpace.orb / 2 * fill;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -63,55 +40,26 @@ class _OrbStageState extends State<OrbStage> {
       child: SizedBox.square(
         dimension: DigitOrbSpace.orb,
         child: RepaintBoundary(
-          child: CustomPaint(painter: _SpherePainter(engine, _atlas)),
+          child: CustomPaint(painter: _SpherePainter(engine, atlas)),
         ),
       ),
     );
   }
 }
 
-/// White digits 0-9 baked side by side, drawn per point with drawRawAtlas.
-abstract final class _DigitAtlas {
-  static const cellW = 32.0;
-  static const cellH = 50.0;
-
-  /// Visual height of a digit inside a cell (Inter cap height at 40 px).
-  static const glyphH = 29.0;
-
-  static ui.Image build() {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final style = DigitOrbText.sphereDigit;
-    for (var i = 0; i < 10; i++) {
-      final tp = TextPainter(
-        text: TextSpan(text: '$i', style: style),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(i * cellW + (cellW - tp.width) / 2, (cellH - tp.height) / 2));
-      tp.dispose();
-    }
-    return recorder.endRecording().toImageSync((cellW * 10).toInt(), cellH.toInt());
-  }
-}
-
 class _SpherePainter extends CustomPainter {
-  _SpherePainter(this.engine, this.atlas) : super(repaint: engine) {
+  _SpherePainter(this.engine, this.atlas) : super(repaint: Listenable.merge([engine, atlas])) {
     final n = engine.points.length;
     _xform = Float32List(n * 4);
     _rects = Float32List(n * 4);
     _colors = Int32List(n);
     for (var i = 0; i < n; i++) {
-      final d = engine.points[i].digit;
-      _rects
-        ..[i * 4] = d * _DigitAtlas.cellW
-        ..[i * 4 + 1] = 0
-        ..[i * 4 + 2] = (d + 1) * _DigitAtlas.cellW
-        ..[i * 4 + 3] = _DigitAtlas.cellH;
+      DigitAtlas.writeRect(_rects, i, engine.points[i].digit);
     }
   }
 
   final OrbEngine engine;
-  final ui.Image? atlas;
+  final DigitAtlas atlas;
 
   late final Float32List _xform;
   late final Float32List _rects;
@@ -120,9 +68,11 @@ class _SpherePainter extends CustomPainter {
   static final _atlasPaint = Paint()
     ..blendMode = BlendMode.plus
     ..filterQuality = FilterQuality.medium;
-  static final _ring = Paint()
+  static final _ring = Paint()..style = PaintingStyle.stroke;
+  static final _ringGlow = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 1.8;
+    ..strokeWidth = 7
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
   static final _fill = Paint();
   static final _checkPaint = Paint()
     ..style = PaintingStyle.stroke
@@ -162,7 +112,7 @@ class _SpherePainter extends CustomPainter {
   }
 
   void _paintDigits(Canvas canvas, Offset c, double r, double t) {
-    final image = atlas;
+    final image = atlas.value;
     if (image == null) return;
     final pts = engine.points;
     final cy = math.cos(engine.rotY), sy = math.sin(engine.rotY);
@@ -230,13 +180,7 @@ class _SpherePainter extends CustomPainter {
       }
       a = (a * e).clamp(0.0, 1.0);
 
-      final scale = glyph / _DigitAtlas.glyphH;
-      final j = i * 4;
-      _xform
-        ..[j] = scale
-        ..[j + 1] = 0
-        ..[j + 2] = px - scale * _DigitAtlas.cellW / 2
-        ..[j + 3] = py - scale * _DigitAtlas.cellH / 2;
+      DigitAtlas.writeXform(_xform, i, Offset(px, py), glyph);
       _colors[i] = ((a * 255).round() << 24) | 0xFFFFFF;
     }
 
@@ -278,30 +222,50 @@ class _SpherePainter extends CustomPainter {
     canvas.drawPath(drawn, _checkGlow);
     canvas.drawPath(drawn, _checkPaint);
   }
+  /// A quiet base ring with two comets of light chasing round it: a bright
+  /// one and a faint one opposite. They speed up while the sphere is lit.
   void _paintRing(Canvas canvas, Offset c, double ringR, double t) {
     final sweep = engine.ring * math.pi * 2;
     if (sweep <= 0) return;
-    final lift = engine.bloom * 0.35;
-    _ring.shader = ui.Gradient.sweep(
+    final rect = Rect.fromCircle(center: c, radius: ringR);
+    final lift = engine.bloom * 0.4;
+
+    _ring
+      ..shader = null
+      ..strokeWidth = 1.2
+      ..color = Color.fromRGBO(255, 255, 255, 0.3 + lift);
+    canvas.drawArc(rect, -math.pi / 2, sweep, false, _ring);
+
+    final head = engine.ringPhase;
+    final comets = ui.Gradient.sweep(
       c,
-      [
-        Color.fromRGBO(255, 255, 255, 0.95),
-        Color.fromRGBO(255, 255, 255, 0.62 + lift),
-        Color.fromRGBO(255, 255, 255, 0.45 + lift),
-        Color.fromRGBO(255, 255, 255, 0.68 + lift),
-        Color.fromRGBO(255, 255, 255, 0.95),
+      const [
+        Color(0x00FFFFFF),
+        Color(0x00FFFFFF),
+        Color(0x40FFFFFF),
+        Color(0x80FFFFFF),
+        Color(0x00FFFFFF),
+        Color(0x00FFFFFF),
+        Color(0xB0FFFFFF),
+        Color(0xFFFFFFFF),
+        Color(0x00FFFFFF),
       ],
-      const [0, 0.3, 0.55, 0.8, 1],
+      // Heads fade out over ~10° so no hard edge shows where the sweep wraps.
+      const [0, 0.24, 0.44, 0.47, 0.5, 0.66, 0.93, 0.965, 1],
       TileMode.clamp,
       0,
       math.pi * 2,
-      // Bright edge starts top-left and the sheen slowly circles.
       (Matrix4.translationValues(c.dx, c.dy, 0)
-            ..multiply(Matrix4.rotationZ(-math.pi * 0.75 + t * 0.22))
+            ..multiply(Matrix4.rotationZ(head))
             ..multiply(Matrix4.translationValues(-c.dx, -c.dy, 0)))
           .storage,
     );
-    canvas.drawArc(Rect.fromCircle(center: c, radius: ringR), -math.pi / 2, sweep, false, _ring);
+    _ringGlow.shader = comets;
+    canvas.drawArc(rect, -math.pi / 2, sweep, false, _ringGlow);
+    _ring
+      ..shader = comets
+      ..strokeWidth = 1.9;
+    canvas.drawArc(rect, -math.pi / 2, sweep, false, _ring);
   }
 
   static double _lerp(double a, double b, double t) => a + (b - a) * t;
