@@ -51,8 +51,8 @@ abstract final class DigitOrbText {
 
   /// Glyphs baked into the sphere's digit atlas.
   static TextStyle get sphereDigit => GoogleFonts.inter(
-    fontSize: 56,
-    fontWeight: FontWeight.w500,
+    fontSize: 40,
+    fontWeight: FontWeight.w400,
     color: DigitOrbColors.ink,
   );
 }

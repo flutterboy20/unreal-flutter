@@ -23,8 +23,8 @@ abstract final class DigitOrbMotion {
   static const reform = 1.9;
   static const reformLength = 0.45;
 
-  /// Idle spin of the sphere, radians per second (~10°/s).
-  static const idleSpin = 0.18;
+  /// Idle spin of the sphere, radians per second (~30°/s, as in the reference).
+  static const idleSpin = 0.52;
 
   /// Extra spin during the burst.
   static const burstSpin = 2.1;

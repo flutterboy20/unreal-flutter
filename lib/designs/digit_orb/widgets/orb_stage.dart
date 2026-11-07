@@ -26,7 +26,7 @@ class _OrbStageState extends State<OrbStage> {
   @override
   void initState() {
     super.initState();
-    widget.engine.radius = DigitOrbSpace.orb / 2 * 0.86;
+    widget.engine.radius = DigitOrbSpace.orb / 2 * 0.8;
     _atlas = _DigitAtlas.build();
     // Rebake once Inter has loaded, so the sphere never keeps fallback glyphs.
     GoogleFonts.pendingFonts().then((_) {
@@ -50,6 +50,7 @@ class _OrbStageState extends State<OrbStage> {
       behavior: HitTestBehavior.opaque,
       onTap: () {
         HapticFeedback.mediumImpact();
+        engine.kick(3.5);
         engine.burst();
       },
       onPanStart: (_) => engine.dragging = true,
@@ -69,13 +70,13 @@ class _OrbStageState extends State<OrbStage> {
   }
 }
 
-/// White digits 0Ã¢â‚¬â€œ9 baked side by side, drawn per point with drawRawAtlas.
+/// White digits 0-9 baked side by side, drawn per point with drawRawAtlas.
 abstract final class _DigitAtlas {
-  static const cellW = 44.0;
-  static const cellH = 70.0;
+  static const cellW = 32.0;
+  static const cellH = 50.0;
 
-  /// Visual height of a digit inside a cell (Inter cap height at 56 px).
-  static const glyphH = 41.0;
+  /// Visual height of a digit inside a cell (Inter cap height at 40 px).
+  static const glyphH = 29.0;
 
   static ui.Image build() {
     final recorder = ui.PictureRecorder();
@@ -121,16 +122,20 @@ class _SpherePainter extends CustomPainter {
     ..filterQuality = FilterQuality.medium;
   static final _ring = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 1.5;
+    ..strokeWidth = 1.8;
   static final _fill = Paint();
-  static final _core = Paint()
-    ..color = DigitOrbColors.ink
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8);
   static final _checkPaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round
     ..strokeJoin = StrokeJoin.round
-    ..color = DigitOrbColors.background;
+    ..strokeWidth = 2.6
+    ..color = DigitOrbColors.ink;
+  static final _checkGlow = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
+    ..strokeWidth = 6
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
 
   /// Tilt of the light band, so it sweeps diagonally like the reference.
   static const _bandTilt = -0.42;
@@ -152,7 +157,7 @@ class _SpherePainter extends CustomPainter {
     _fill.shader = null;
 
     _paintDigits(canvas, c, r, t);
-    _paintOrb(canvas, c, r);
+    _paintCheck(canvas, c);
     _paintRing(canvas, c, ringR, t);
   }
 
@@ -183,14 +188,14 @@ class _SpherePainter extends CustomPainter {
 
       // Converge swirl around the view axis.
       if (pull > 0) {
-        final sw = pull * p.pull * 1.8;
+        final sw = pull * p.pull * (p.fine ? 1.8 : 0.5);
         final cs = math.cos(sw), ss = math.sin(sw);
         final nx = x2 * cs - y2 * ss;
         y2 = x2 * ss + y2 * cs;
         x2 = nx;
       }
 
-      // Light band: half-meridian through the poles, sweeping right Ã¢â€ â€™ left.
+      // Light band: half-meridian through the poles, sweeping right to left.
       var h = 0.0;
       if (band.strength > 0) {
         final xt = x2 * ct - y2 * st;
@@ -202,15 +207,27 @@ class _SpherePainter extends CustomPainter {
         }
       }
 
-      final depth = (z2 + 1) / 2;
       final persp = 1 / (1 - z2 * 0.1);
-      final radial = _lerp(p.scatter, 1, e) * (1 - pull * p.pull * 0.82) * (1 + 0.05 * bloom + 0.04 * h);
+      final radial = _lerp(p.scatter, 1, e) * (1 - pull * p.pull * (p.fine ? 0.85 : 0.22)) * (1 + 0.05 * bloom + 0.04 * h);
       final px = c.dx + x2 * r * radial * persp;
       final py = c.dy + y2 * r * radial * persp;
 
-      final glyph = 11.5 * p.size * (0.32 + 0.68 * math.pow(depth, 2.2)) * (1 + 1.5 * h) * (1 + 0.2 * bloom);
-      var a = 0.05 + 0.85 * math.pow(depth, 2.0);
-      a = a + (1 - a) * h + pull * p.pull * 0.35 + bloom * 0.3;
+      // Small, quiet digits: only the front cap reads as full size, the rim
+      // stays mid-size, the back hemisphere is tiny and dim.
+      // The fine layer is a dense texture of tiny, dim digits.
+      final double glyph;
+      double a;
+      if (p.fine) {
+        final depth = (z2 + 1) / 2;
+        glyph = 3.6 * p.size * (0.75 + 0.45 * depth) * (1 + 1.4 * h) * (1 + 0.15 * bloom);
+        a = 0.07 + 0.3 * depth * depth;
+        a = a + (0.85 - a) * h + pull * p.pull * 0.2 + bloom * 0.12;
+      } else {
+        final s = z2 >= 0 ? 0.42 + 0.58 * math.pow(z2, 1.5) : 0.42 * (1 + 0.4 * z2);
+        glyph = 10.2 * p.size * s * (1 + 1.5 * h) * (1 + 0.15 * bloom);
+        a = z2 >= 0 ? 0.68 + 0.27 * z2 : 0.1 + 0.58 * (1 + z2) * (1 + z2);
+        a = a + (1 - a) * h + pull * p.pull * 0.25 + bloom * 0.2;
+      }
       a = (a * e).clamp(0.0, 1.0);
 
       final scale = glyph / _DigitAtlas.glyphH;
@@ -228,8 +245,8 @@ class _SpherePainter extends CustomPainter {
     // Bright cluster while the digits swirl into the centre.
     if (pull > 0.02) {
       _fill.shader = ui.Gradient.radial(c, r * 0.5, [
-        Color.fromRGBO(255, 255, 255, 0.4 * pull),
-        Color.fromRGBO(255, 255, 255, 0.08 * pull),
+        Color.fromRGBO(255, 255, 255, 0.22 * pull),
+        Color.fromRGBO(255, 255, 255, 0.05 * pull),
         const Color(0x00FFFFFF),
       ], const [0, 0.4, 1]);
       canvas.drawCircle(c, r * 0.5, _fill);
@@ -237,34 +254,30 @@ class _SpherePainter extends CustomPainter {
     }
   }
 
-  void _paintOrb(Canvas canvas, Offset c, double r) {
-    final o = engine.orb;
-    if (o.scale <= 0.01) return;
-    final at = c + o.offset;
-    final core = 13.2 * o.scale;
-    final halo = core * 3.4 * o.glow;
-
-    _fill.shader = ui.Gradient.radial(at, halo, [
-      Color.fromRGBO(255, 255, 255, 0.55 * math.min(1, o.glow)),
-      const Color(0x1FFFFFFF),
-      const Color(0x00FFFFFF),
-    ], const [0, 0.32, 1]);
-    canvas.drawCircle(at, halo, _fill);
-    _fill.shader = null;
-    canvas.drawCircle(at, core, _core);
-
+  /// Success: digits part around the centre and a soft white check draws in.
+  void _paintCheck(Canvas canvas, Offset c) {
     final k = engine.check;
-    if (k > 0) {
-      final path = Path()
-        ..moveTo(at.dx - core * 0.36, at.dy + core * 0.02)
-        ..lineTo(at.dx - core * 0.1, at.dy + core * 0.28)
-        ..lineTo(at.dx + core * 0.38, at.dy - core * 0.24);
-      final metric = path.computeMetrics().first;
-      _checkPaint.strokeWidth = core * 0.13;
-      canvas.drawPath(metric.extractPath(0, metric.length * k), _checkPaint);
-    }
-  }
+    if (k <= 0) return;
+    final clear = Curves.easeOut.transform((k * 2).clamp(0.0, 1.0));
+    _fill.shader = ui.Gradient.radial(c, 46, [
+      Color.fromRGBO(0, 0, 0, 0.92 * clear),
+      Color.fromRGBO(0, 0, 0, 0.7 * clear),
+      const Color(0x00000000),
+    ], const [0, 0.55, 1]);
+    canvas.drawCircle(c, 46, _fill);
+    _fill.shader = null;
 
+    const w = 30.0;
+    final path = Path()
+      ..moveTo(c.dx - w * 0.42, c.dy + w * 0.02)
+      ..lineTo(c.dx - w * 0.12, c.dy + w * 0.32)
+      ..lineTo(c.dx + w * 0.45, c.dy - w * 0.28);
+    final metric = path.computeMetrics().first;
+    final drawn = metric.extractPath(0, metric.length * k);
+    _checkGlow.color = Color.fromRGBO(255, 255, 255, 0.55 * k);
+    canvas.drawPath(drawn, _checkGlow);
+    canvas.drawPath(drawn, _checkPaint);
+  }
   void _paintRing(Canvas canvas, Offset c, double ringR, double t) {
     final sweep = engine.ring * math.pi * 2;
     if (sweep <= 0) return;
@@ -273,9 +286,9 @@ class _SpherePainter extends CustomPainter {
       c,
       [
         Color.fromRGBO(255, 255, 255, 0.95),
-        Color.fromRGBO(255, 255, 255, 0.5 + lift),
-        Color.fromRGBO(255, 255, 255, 0.32 + lift),
-        Color.fromRGBO(255, 255, 255, 0.55 + lift),
+        Color.fromRGBO(255, 255, 255, 0.62 + lift),
+        Color.fromRGBO(255, 255, 255, 0.45 + lift),
+        Color.fromRGBO(255, 255, 255, 0.68 + lift),
         Color.fromRGBO(255, 255, 255, 0.95),
       ],
       const [0, 0.3, 0.55, 0.8, 1],

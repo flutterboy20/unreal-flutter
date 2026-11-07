@@ -7,7 +7,7 @@ import 'motion.dart';
 
 /// One digit on the sphere, in unit-sphere coordinates.
 class SpherePoint {
-  SpherePoint(this.x, this.y, this.z, this.digit, this.size, this.delay, this.pull, this.scatter);
+  SpherePoint(this.x, this.y, this.z, this.digit, this.size, this.delay, this.pull, this.scatter, {this.fine = false});
 
   final double x, y, z;
   final int digit;
@@ -23,6 +23,9 @@ class SpherePoint {
 
   /// Entrance start radius (outside the sphere).
   final double scatter;
+
+  /// Part of the dense layer of tiny, dim digits that gives the globe texture.
+  final bool fine;
 }
 
 /// A burst spark, in px relative to the sphere centre.
@@ -39,7 +42,8 @@ class Spark {
 /// Everything the sphere, orb, sparks and active code box need for one frame.
 /// Driven by a raw ticker; listeners repaint every tick.
 class OrbEngine extends ChangeNotifier {
-  OrbEngine({int count = 470, int seed = 7}) : points = _fibonacci(count, seed);
+  OrbEngine({int count = 290, int fine = 620, int seed = 7})
+    : points = [..._fibonacci(count, seed), ..._fibonacci(fine, seed + 1, fine: true)];
 
   final List<SpherePoint> points;
   final List<Spark> sparks = [];
@@ -77,7 +81,7 @@ class OrbEngine extends ChangeNotifier {
 
     if (!dragging) {
       rotY += (DigitOrbMotion.idleSpin + _spinBoost + _spinVelocity) * dt;
-      _spinVelocity *= math.exp(-1.6 * dt);
+      _spinVelocity *= math.exp(-1.15 * dt);
       rotX += (baseTilt - rotX) * (1 - math.exp(-3 * dt));
     }
 
@@ -85,7 +89,7 @@ class OrbEngine extends ChangeNotifier {
     if (b != null) {
       if (!_rimSparks && b >= DigitOrbMotion.orbToRim) {
         _rimSparks = true;
-        _spawn(Offset(radius * 0.97, 0), 18, 60, 240);
+        _spawnRim(14);
       }
       if (b >= DigitOrbMotion.burst) {
         _burstAt = null;
@@ -105,7 +109,6 @@ class OrbEngine extends ChangeNotifier {
     if (bursting || succeeded) return;
     _burstAt = time;
     _rimSparks = false;
-    _spawn(Offset.zero, 12, 30, 140);
   }
 
   void pauseCycle() => autoCycle = false;
@@ -119,12 +122,17 @@ class OrbEngine extends ChangeNotifier {
     if (succeeded) return;
     _successAt = time;
     _burstAt = null;
-    _spawn(Offset.zero, 26, 80, 320);
+    _spawnRim(22);
   }
 
   void reset() {
     _successAt = null;
     _nextBurst = time + DigitOrbMotion.rest;
+  }
+
+  /// A spin kick from any interaction (typing, tapping a box).
+  void kick([double v = 2.6]) {
+    _spinVelocity = (_spinVelocity + v).clamp(-9.0, 9.0);
   }
 
   void dragBy(Offset delta) {
@@ -138,16 +146,17 @@ class OrbEngine extends ChangeNotifier {
     if (!bursting) _nextBurst = math.max(_nextBurst, time + DigitOrbMotion.rest);
   }
 
-  void _spawn(Offset at, int n, double minV, double maxV) {
+  /// Faint light shed off the rim as the band sweeps.
+  void _spawnRim(int n) {
     for (var i = 0; i < n; i++) {
       final a = _rng.nextDouble() * math.pi * 2;
-      final v = minV + _rng.nextDouble() * (maxV - minV);
+      final dir = Offset(math.cos(a), math.sin(a));
       sparks.add(Spark(
-        at + Offset(math.cos(a), math.sin(a)) * (_rng.nextDouble() * 10),
-        Offset(math.cos(a), math.sin(a)) * v,
-        time,
-        0.9 + _rng.nextDouble() * 1.1,
-        0.8 + math.pow(_rng.nextDouble(), 3) * 4.2,
+        dir * radius * 1.02,
+        dir * (20 + _rng.nextDouble() * 90),
+        time + _rng.nextDouble() * 0.4,
+        1.0 + _rng.nextDouble() * 1.0,
+        0.5 + math.pow(_rng.nextDouble(), 3) * 1.8,
       ));
     }
   }
@@ -159,10 +168,10 @@ class OrbEngine extends ChangeNotifier {
 
   double? get successTime => _successAt == null ? null : time - _successAt!;
 
-  /// 0â†’1 over the entrance.
+  /// 0 to 1 over the entrance.
   double get entrance => (time / DigitOrbMotion.entrance).clamp(0.0, 1.0);
 
-  /// Ring draw-in, 0â†’1.
+  /// Ring draw-in, 0 to 1.
   double get ring => Curves.easeInOutCubic.transform(((time - 0.1) / 0.9).clamp(0.0, 1.0));
 
   double get _spinBoost {
@@ -173,7 +182,7 @@ class OrbEngine extends ChangeNotifier {
     return DigitOrbMotion.burstSpin * _bell(b / 1.6);
   }
 
-  /// Light band: angle of the half-meridian (+Ï€/2 right edge â†’ âˆ’Ï€/2 left edge)
+  /// Light band: angle of the half-meridian (+pi/2 right edge to -pi/2 left edge)
   /// and its strength.
   ({double angle, double strength}) get band {
     final s = successTime;
@@ -210,46 +219,11 @@ class OrbEngine extends ChangeNotifier {
     return Curves.easeOutCubic.transform((s / 0.6).clamp(0.0, 1.0));
   }
 
-  /// Orb position (px from centre), scale and glow multiplier.
-  ({Offset offset, double scale, double glow}) get orb {
-    final ignite = Curves.easeOutBack.transform(((time - 1.0) / 0.6).clamp(0.0, 1.0));
-    final breathe = 1 + 0.06 * math.sin(time * math.pi * 2 / 2.2);
-
-    final s = successTime;
-    if (s != null) {
-      final flare = Curves.easeOutBack.transform(((s - 0.15) / 0.55).clamp(0.0, 1.0));
-      return (offset: Offset.zero, scale: 1 + 1.75 * flare, glow: 1 + 0.6 * _bell(s / 0.8));
-    }
-
-    final b = burstTime;
-    if (b == null) return (offset: Offset.zero, scale: ignite * breathe, glow: 1);
-
-    final r = radius * 0.97;
-    if (b < DigitOrbMotion.orbToRim) {
-      final e = Curves.easeOutCubic.transform(b / DigitOrbMotion.orbToRim);
-      return (offset: Offset(r * e, 0), scale: 1 + 0.25 * e, glow: 1 + 0.9 * e);
-    }
-    if (b < 1.3) {
-      final u = (b - DigitOrbMotion.orbToRim) / (1.3 - DigitOrbMotion.orbToRim);
-      final a = -u * math.pi * 1.55;
-      final fade = 1 - Curves.easeIn.transform(u);
-      return (
-        offset: Offset(math.cos(a), math.sin(a)) * r,
-        scale: 1.25 * (0.3 + 0.7 * fade) * fade.clamp(0.0, 1.0),
-        glow: 1.9 - 0.9 * u,
-      );
-    }
-    final reform = Curves.easeOutBack.transform(
-      ((b - DigitOrbMotion.reform) / DigitOrbMotion.reformLength).clamp(0.0, 1.0),
-    );
-    return (offset: Offset.zero, scale: reform * breathe, glow: 1 + 0.5 * (1 - reform));
-  }
-
-  /// Check mark draw-in inside the flared orb, 0..1.
+  /// Check mark draw-in at the sphere centre after success, 0..1.
   double get check {
     final s = successTime;
     if (s == null) return 0;
-    return Curves.easeInOutCubic.transform(((s - 0.55) / 0.4).clamp(0.0, 1.0));
+    return Curves.easeInOutCubic.transform(((s - 0.35) / 0.5).clamp(0.0, 1.0));
   }
 
   /// How lit the active code box is: rises with the burst, falls with the reform.
@@ -275,7 +249,7 @@ class OrbEngine extends ChangeNotifier {
     return t * t * (3 - 2 * t);
   }
 
-  static List<SpherePoint> _fibonacci(int n, int seed) {
+  static List<SpherePoint> _fibonacci(int n, int seed, {bool fine = false}) {
     final rng = math.Random(seed);
     final golden = math.pi * (3 - math.sqrt(5));
     return List.generate(n, (i) {
@@ -287,10 +261,11 @@ class OrbEngine extends ChangeNotifier {
         y,
         math.sin(a) * r,
         rng.nextInt(10),
-        0.75 + rng.nextDouble() * 0.4,
+        0.85 + rng.nextDouble() * 0.25,
         rng.nextDouble() * 0.55,
         0.35 + rng.nextDouble() * 0.65,
         2.2 + rng.nextDouble() * 2.4,
+        fine: fine,
       );
     });
   }

@@ -52,6 +52,7 @@ class _DigitOrbScreenState extends State<DigitOrbScreen> with SingleTickerProvid
         _code = List.of(_start);
       });
     }
+    _engine.kick(1.6);
     if (_keypad) return;
     _engine.pauseCycle();
     setState(() => _keypad = true);
@@ -66,6 +67,7 @@ class _DigitOrbScreenState extends State<DigitOrbScreen> with SingleTickerProvid
   void _type(String d) {
     final i = _activeIndex;
     if (_verified || i < 0) return;
+    _engine.kick();
     setState(() => _code[i] = d);
     if (_activeIndex < 0) {
       Future.delayed(const Duration(milliseconds: 280), () {
@@ -83,7 +85,10 @@ class _DigitOrbScreenState extends State<DigitOrbScreen> with SingleTickerProvid
   void _backspace() {
     if (_verified) return;
     final last = _code.lastIndexWhere((c) => c.isNotEmpty);
-    if (last >= 0) setState(() => _code[last] = '');
+    if (last >= 0) {
+      _engine.kick(-2.6);
+      setState(() => _code[last] = '');
+    }
   }
 
   @override
