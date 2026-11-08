@@ -26,6 +26,7 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/world-dial/
     - assets/designs/pinch-pages/
     - assets/designs/receipt-printer/
     - assets/designs/digit-orb/
