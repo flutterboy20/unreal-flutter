@@ -1,4 +1,5 @@
 import '../core/design_entry.dart';
+import 'habit_fan/design.dart' as habit_fan;
 import 'world_dial/design.dart' as world_dial;
 import 'pinch_pages/design.dart' as pinch_pages;
 import 'receipt_printer/design.dart' as receipt_printer;
@@ -16,6 +17,7 @@ import 'needle_drop/design.dart' as needle_drop;
 
 /// Every design in the gallery, newest first.
 final List<DesignEntry> designs = [
+  habit_fan.entry,
   world_dial.entry,
   pinch_pages.entry,
   receipt_printer.entry,
