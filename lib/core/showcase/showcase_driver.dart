@@ -19,10 +19,13 @@ class ShowcaseCancelled implements Exception {
 /// Where the scripted finger is, in global logical pixels.
 @immutable
 class ShowcasePointer {
-  const ShowcasePointer(this.position, {required this.down});
+  const ShowcasePointer(this.position, {required this.down, this.second});
 
   final Offset position;
   final bool down;
+
+  /// Second finger during a two-finger gesture (pinch).
+  final Offset? second;
 }
 
 /// Drives a design with real pointer events, so ripples, gesture detectors,
@@ -134,6 +137,69 @@ class ShowcaseDriver {
       await wait(frameMs);
     }
     _up(p, last);
+    await _lift();
+  }
+
+  /// Two fingers placed around [center] at [fromSpan] apart (along [angle],
+  /// radians from horizontal) move to [toSpan] apart over [ms], then lift.
+  /// A smaller [toSpan] pinches in, a larger one spreads out.
+  Future<void> pinch(
+    Offset center, {
+    required double fromSpan,
+    required double toSpan,
+    double angle = -0.9,
+    int ms = 700,
+    Curve curve = Curves.easeInOut,
+  }) async {
+    final dir = Offset.fromDirection(angle);
+    Offset a(double span) => center - dir * (span / 2);
+    Offset b(double span) => center + dir * (span / 2);
+    pointer.value = ShowcasePointer(
+      a(fromSpan),
+      down: false,
+      second: b(fromSpan),
+    );
+    await wait(260);
+    final p1 = _down(a(fromSpan));
+    final p2 = _down(b(fromSpan));
+    pointer.value = ShowcasePointer(
+      a(fromSpan),
+      down: true,
+      second: b(fromSpan),
+    );
+    await wait(60);
+    const frameMs = 16;
+    final steps = (ms / frameMs).ceil().clamp(1, 1000);
+    var lastSpan = fromSpan;
+    for (var i = 1; i <= steps; i++) {
+      final span = fromSpan + (toSpan - fromSpan) * curve.transform(i / steps);
+      for (final (id, pos, prev) in [
+        (p1, a(span), a(lastSpan)),
+        (p2, b(span), b(lastSpan)),
+      ]) {
+        _send(
+          PointerMoveEvent(
+            viewId: _viewId(),
+            timeStamp: _clock.elapsed,
+            pointer: id,
+            device: id,
+            kind: PointerDeviceKind.touch,
+            position: pos,
+            delta: pos - prev,
+          ),
+        );
+      }
+      pointer.value = ShowcasePointer(a(span), down: true, second: b(span));
+      lastSpan = span;
+      await wait(frameMs);
+    }
+    _up(p1, a(lastSpan));
+    _up(p2, b(lastSpan));
+    pointer.value = ShowcasePointer(
+      a(lastSpan),
+      down: false,
+      second: b(lastSpan),
+    );
     await _lift();
   }
 

@@ -42,34 +42,35 @@ class _TouchIndicatorState extends State<TouchIndicator> {
     if (last == null) return const SizedBox.shrink();
     final current = widget.pointer.value;
 
-    return Stack(
-      children: [
-        Positioned(
-          left: last.position.dx - _size / 2,
-          top: last.position.dy - _size / 2,
-          child: AnimatedOpacity(
-            opacity: current == null ? 0 : 1,
-            duration: const Duration(milliseconds: 160),
-            child: AnimatedScale(
-              scale: current == null ? 1.3 : (current.down ? 0.8 : 1),
-              duration: const Duration(milliseconds: 140),
-              curve: Curves.easeOut,
-              child: Container(
-                width: _size,
-                height: _size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0x47FFFFFF),
-                  border: Border.all(color: const Color(0xB3FFFFFF), width: 1.5),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x40000000), blurRadius: 12),
-                  ],
-                ),
-              ),
+    Widget dot(Offset at) => Positioned(
+      left: at.dx - _size / 2,
+      top: at.dy - _size / 2,
+      child: AnimatedOpacity(
+        opacity: current == null ? 0 : 1,
+        duration: const Duration(milliseconds: 160),
+        child: AnimatedScale(
+          scale: current == null ? 1.3 : (current.down ? 0.8 : 1),
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          child: Container(
+            width: _size,
+            height: _size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0x47FFFFFF),
+              border: Border.all(color: const Color(0xB3FFFFFF), width: 1.5),
+              boxShadow: const [
+                BoxShadow(color: Color(0x40000000), blurRadius: 12),
+              ],
             ),
           ),
         ),
-      ],
+      ),
+    );
+
+    final second = last.second;
+    return Stack(
+      children: [dot(last.position), if (second != null) dot(second)],
     );
   }
 }
