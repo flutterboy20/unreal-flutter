@@ -80,6 +80,16 @@ class ShowcaseDriver {
     await _lift();
   }
 
+  /// A tap without the hover before and after it, for typing on a keyboard.
+  /// The finger stays visible between taps; clear [pointer] when done.
+  Future<void> quickTap(Key key, {int holdMs = 60, int gapMs = 60}) async {
+    final position = rectOf(key).center;
+    final p = _down(position);
+    await wait(holdMs);
+    _up(p, position);
+    await wait(gapMs);
+  }
+
   Future<void> longPress(Key key, {int holdMs = 650}) async {
     final position = rectOf(key).center;
     await _approach(position);
@@ -97,7 +107,8 @@ class ShowcaseDriver {
     int ms = 450,
     Curve curve = Curves.easeInOut,
     Alignment from = Alignment.center,
-  }) => dragAt(from.withinRect(rectOf(key)), delta, ms: ms, curve: curve);
+    int holdMs = 0,
+  }) => dragAt(from.withinRect(rectOf(key)), delta, ms: ms, curve: curve, holdMs: holdMs);
 
   /// A quick drag that releases at speed, so it flings.
   Future<void> swipe(Key key, Offset delta, {int ms = 180}) =>
@@ -112,9 +123,11 @@ class ShowcaseDriver {
     Offset delta, {
     int ms = 450,
     Curve curve = Curves.easeInOut,
+    int holdMs = 0,
   }) async {
     await _approach(from);
     final p = _down(from);
+    if (holdMs > 0) await wait(holdMs);
     await wait(60);
     const frameMs = 16;
     final steps = (ms / frameMs).ceil().clamp(1, 1000);

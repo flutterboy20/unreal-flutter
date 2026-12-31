@@ -19,6 +19,8 @@ dependencies:
   lucide_icons_flutter: ^4.0.1
   qr: ^4.0.1
   sensors_plus: ^7.1.1
+  audioplayers: ^6.8.1
+  shared_preferences: ^2.5.6
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -26,6 +28,8 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/lamplight/
+    - assets/designs/lamplight/sounds/
     - assets/designs/habit-fan/
     - assets/designs/world-dial/
     - assets/designs/pinch-pages/
@@ -46,3 +50,8 @@ flutter:
   uses-material-design: true
   shaders:
     - shaders/gyro_portal/portal.frag
+    - shaders/lamplight/lamp.frag
+  fonts:
+    - family: LamplightType
+      fonts:
+        - asset: assets/designs/lamplight/SpecialElite-Regular.ttf
