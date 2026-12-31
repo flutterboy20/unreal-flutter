@@ -28,6 +28,8 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/postcard-rack/
+    - assets/designs/postcard-rack/sounds/
     - assets/designs/lamplight/
     - assets/designs/lamplight/sounds/
     - assets/designs/habit-fan/
