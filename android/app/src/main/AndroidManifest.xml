@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Postcard Rack loads its photos from Unsplash. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Unreal Flutter"
         android:name="${applicationName}"
