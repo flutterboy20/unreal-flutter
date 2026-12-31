@@ -37,7 +37,6 @@ class LamplightState {
   LamplightState({
     required this.pages,
     this.current,
-    this.introDone = false,
     this.dark = false,
     this.muted = false,
   });
@@ -62,7 +61,6 @@ class LamplightState {
 
   /// Page in the machine, by id. Null means a blank sheet.
   int? current;
-  bool introDone;
   bool dark;
   bool muted;
 }
@@ -88,7 +86,6 @@ class PageStore {
             TypedPage.fromJson(p as Map<String, dynamic>),
         ],
         current: json['current'] as int?,
-        introDone: json['introDone'] as bool? ?? false,
         dark: json['dark'] as bool? ?? false,
         muted: json['muted'] as bool? ?? false,
       );
@@ -106,7 +103,6 @@ class PageStore {
         jsonEncode({
           'pages': [for (final p in s.pages) if (!p.isBlank) p.toJson()],
           'current': s.current,
-          'introDone': s.introDone,
           'dark': s.dark,
           'muted': s.muted,
         }),

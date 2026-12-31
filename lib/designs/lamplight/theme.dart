@@ -119,13 +119,6 @@ class LamplightGeo {
   static const baselineAboveRail = 54.0;
   double get baseline => deskRail - baselineAboveRail;
 
-  /// Heading of an introduction page.
-  late final double titleY = math.max(deskRail - 247, top + 30);
-
-  /// "Next" on the first page: moves up a line at a time, off the text.
-  double nextTop(int rows) =>
-      math.max(deskRail - 128 - math.min(rows, 3) * line, titleY + 36);
-
   /// Front card of the box, and how tightly the others stack behind it.
   late final double cardHeight = (boxRail - top - 190).clamp(150.0, 300.0);
   late final double stack = ((boxRail - cardHeight - top - 34) / 222).clamp(0.2, 1.0);

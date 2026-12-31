@@ -16,14 +16,14 @@ import 'widgets/box_view.dart';
 import 'widgets/carriage.dart';
 import 'widgets/desk_bar.dart';
 import 'widgets/embossed.dart';
-import 'widgets/intro_strip.dart';
 import 'widgets/keyboard.dart';
 import 'widgets/paper.dart';
+import 'widgets/typed_link.dart';
 import 'widgets/typed_sheet.dart';
 
-/// A typewriter for notes. Three introduction pages lead to the desk, where
-/// you write, and the box, where pages are filed. The lamp in the carriage is
-/// the dark mode.
+/// A typewriter for notes. The desk is where you write, the box is where pages
+/// are filed. The lamp in the carriage is the dark mode: hold the capsule, or
+/// use the switch.
 class LamplightScreen extends StatefulWidget {
   const LamplightScreen({super.key});
 
@@ -32,15 +32,10 @@ class LamplightScreen extends StatefulWidget {
 }
 
 class _LamplightScreenState extends State<LamplightScreen> with TickerProviderStateMixin {
-  /// Page index of the desk, after the introduction's 0, 1 and 2.
-  static const _desk = 3;
   static const _maxLetters = 4000;
   static const _fileAt = -92.0;
 
   late final _machine = LampMachine(this);
-  late final _slide = AnimationController(vsync: this, duration: LamplightMotion.page, value: 1);
-  late final _retype = AnimationController(vsync: this, duration: LamplightMotion.retype, value: 1);
-  late final _arrow = AnimationController(vsync: this, duration: LamplightMotion.arrow);
   late final _keyboard = AnimationController(vsync: this, duration: LamplightMotion.keyboard);
   late final _hold = AnimationController(vsync: this, duration: LamplightMotion.hold);
   late final _filing = AnimationController(vsync: this, duration: LamplightMotion.file);
@@ -58,10 +53,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
   PaperStock? _stock;
   LamplightGeo? _geo;
 
-  int _from = 0;
-  int _page = 0;
   bool _inBox = false;
-  bool _moving = false;
   Typeset _set = Typeset('', 20);
 
   List<FiledPage> _filed = const [];
@@ -69,8 +61,6 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
   int _gapFrom = 1 << 30;
   TypedPage? _torn;
   double _pullFrom = 0;
-
-  bool get _typing => !_inBox && (_page == 0 || _page == _desk);
 
   @override
   void initState() {
@@ -99,7 +89,6 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
       _state = state;
       _stock = stock;
       _sounds.muted = state.muted;
-      _page = _from = state.introDone ? _desk : 0;
       _machine.setLamp(state.dark, instant: true);
       _setText(_currentPage?.text ?? '');
     });
@@ -113,7 +102,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
     _undoTimer?.cancel();
     if (_save?.isActive ?? false) _write();
     _save?.cancel();
-    for (final c in [_slide, _retype, _arrow, _keyboard, _hold, _filing, _open]) {
+    for (final c in [_keyboard, _hold, _filing, _open]) {
       c.dispose();
     }
     _machine.dispose();
@@ -185,7 +174,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
 
   void _type(String char) {
     final geo = _geo;
-    if (geo == null || !_typing || _moving || _filing.isAnimating) return;
+    if (geo == null || _inBox || _filing.isAnimating) return;
     _touchLed();
     if (_set.text.length >= _maxLetters) {
       _machine.ringBell();
@@ -217,7 +206,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
 
   void _enter() {
     final geo = _geo;
-    if (geo == null || !_typing || _moving || _filing.isAnimating) return;
+    if (geo == null || _inBox || _filing.isAnimating) return;
     if (_set.text.length >= _maxLetters) return;
     _touchLed();
     setState(() => _setText('${_set.text}\n'));
@@ -228,7 +217,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
 
   void _backspace() {
     final geo = _geo;
-    if (geo == null || !_typing || _moving || _set.text.isEmpty || _filing.isAnimating) return;
+    if (geo == null || _inBox || _set.text.isEmpty || _filing.isAnimating) return;
     _touchLed();
     setState(() => _setText(_set.text.substring(0, _set.text.length - 1)));
     _keep(_set.text);
@@ -253,7 +242,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is KeyUpEvent || !_typing) return KeyEventResult.ignored;
+    if (event is KeyUpEvent || _inBox) return KeyEventResult.ignored;
     if (HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed) {
       return KeyEventResult.ignored;
     }
@@ -335,58 +324,16 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
     }
   }
 
-  // ---- Introduction --------------------------------------------------------
-
-  Future<void> _go(int page) async {
-    if (_moving || page == _page) return;
-    _moving = true;
-    setState(() {
-      _from = _page;
-      _page = page;
-    });
-    _arrow.value = 0;
-    _retype.value = 0;
-    _slide.value = 0;
-    if (_from == 0 || _from == _desk) {
-      unawaited(_keyboard.reverse());
-      await Future<void>.delayed(const Duration(milliseconds: 34));
-      if (!mounted) return;
-    }
-    _sounds.play(LampSound.paper, volume: 0.5);
-    await _slide.animateTo(1, curve: LamplightMotion.pageCurve);
-    if (!mounted) return;
-    _moving = false;
-    if (page == _desk) {
-      _state!.introDone = true;
-      _saveSoon();
-    }
-    if (_typing) {
-      unawaited(_keyboard.forward());
-    } else {
-      unawaited(_retypeHeading());
-    }
-  }
-
-  Future<void> _retypeHeading() async {
-    unawaited(_retype.forward(from: 0));
-    unawaited(_arrow.forward(from: 0));
-    for (var i = 0; i < 5; i++) {
-      if (!mounted) return;
-      _sounds.play(LampSound.values[i % 3], volume: 0.35);
-      await Future<void>.delayed(const Duration(milliseconds: 75));
-    }
-  }
-
   // ---- Paper gestures ------------------------------------------------------
 
-  bool get _canPull => !_inBox && !_moving && _page >= 2 && !_filing.isAnimating;
+  bool get _canPull => !_inBox && !_filing.isAnimating;
 
   void _dragPaper(DragUpdateDetails d) {
     if (!_canPull) return;
     final m = _machine;
     var dy = d.delta.dy;
     if (m.scroll.value > 0 || (dy > 0 && m.pull.value >= 0)) {
-      final max = _page == _desk ? _set.cursorRow * LamplightGeo.line : 0.0;
+      final max = _set.cursorRow * LamplightGeo.line;
       final next = m.scroll.value + dy;
       m.scroll.jump(next.clamp(0.0, max));
       dy = math.min(next, 0);
@@ -429,13 +376,12 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
       ..ringBell();
     _sounds.play(LampSound.bell, volume: 0.6);
     _saveSoon();
-    if (_page == 2) unawaited(_go(_desk));
   }
 
   // ---- Box -----------------------------------------------------------------
 
   Future<void> _openBox() async {
-    if (_inBox || _open.isAnimating || _filing.isAnimating || _moving) return;
+    if (_inBox || _open.isAnimating || _filing.isAnimating) return;
     final m = _machine;
     setState(() {
       _tidy();
@@ -590,13 +536,6 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
     }
   }
 
-  Future<void> _replay() async {
-    if (!_inBox || _open.isAnimating) return;
-    await _insert(null);
-    if (!mounted) return;
-    await _go(0);
-  }
-
   DeckPainter _deckPainter(LamplightGeo geo) => DeckPainter(
     m: _machine,
     geo: geo,
@@ -676,12 +615,11 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
           onTapUp: _inBox ? _tapDeck : null,
         ),
         if (!_inBox) _sheets(geo),
-        if (_page < _desk || _from < _desk) _introLayer(geo, state),
         if (_inBox)
           IgnorePointer(
             child: RepaintBoundary(child: CustomPaint(painter: _deckPainter(geo))),
           ),
-        if (!_inBox && _page >= 2) _pullHint(geo),
+        if (!_inBox) _pullHint(geo),
         IgnorePointer(
           child: RepaintBoundary(
             child: CustomPaint(painter: CarriagePainter(_machine, _busy, _hold)),
@@ -696,129 +634,23 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
           onDrag: _dragCapsule,
           onDragEnd: _dropCapsule,
         ),
-        if (_page < _desk || _from < _desk) _introControls(geo, state),
-        if (_page == _desk) _deskBar(geo, state),
+        _deskBar(geo, state),
         if (_inBox) _boxControls(geo),
         _keyboardLayer(geo, state),
       ],
     );
   }
 
-  Widget _sheets(LamplightGeo geo) {
-    final intro = _page < _desk;
-    Widget sheet({required bool caret}) => TypedSheet(
-      machine: _machine,
-      geo: geo,
-      set: _set,
-      showCaret: caret,
-      // In the introduction, text ends below the highest place of the button.
-      fadeTop: intro ? geo.nextTop(3) + LamplightGeo.buttonSize.height + 1 : geo.top + 26,
-    );
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _slide,
-          builder: (_, _) {
-            final t = _slide.value;
-            if (t >= 1) return sheet(caret: _typing);
-            final way = _page >= _from ? 1 : -1;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Transform.translate(offset: Offset(-t * geo.width * way, 0), child: sheet(caret: false)),
-                Transform.translate(offset: Offset((1 - t) * geo.width * way, 0), child: sheet(caret: false)),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _introLayer(LamplightGeo geo, LamplightState state) => IgnorePointer(
+  Widget _sheets(LamplightGeo geo) => IgnorePointer(
     child: RepaintBoundary(
-      child: Semantics(
-        label: _page < _desk ? '${IntroCopy.titles[_page]} ${IntroCopy.lines[_page].join(' ')}' : '',
-        child: CustomPaint(
-          painter: IntroPainter(
-            m: _machine,
-            geo: geo,
-            from: _from,
-            to: _page,
-            slide: _slide,
-            retype: _retype,
-            arrow: _arrow,
-          ),
-        ),
+      child: TypedSheet(
+        machine: _machine,
+        geo: geo,
+        set: _set,
+        showCaret: true,
+        fadeTop: geo.top + 26,
       ),
     ),
-  );
-
-  /// Buttons of one introduction page, in place at x = 0.
-  Widget _controlsOf(int page, LamplightGeo geo, LamplightState state) {
-    return Stack(
-      children: [
-        Positioned(
-          top: geo.top - 22,
-          right: LamplightGeo.margin,
-          child: TypedLink(
-            key: page == _page ? LamplightKeys.skip : null,
-            machine: _machine,
-            text: 'Skip introduction',
-            onTap: () => _go(_desk),
-          ),
-        ),
-        if (page == 1)
-          Positioned(
-            top: math.max(geo.deskRail - 200, geo.titleY + 47),
-            left: 0,
-            right: 0,
-            child: Center(
-              child: LampLabel(
-                key: page == _page ? LamplightKeys.lampLabel : null,
-                machine: _machine,
-                on: state.dark,
-                onTap: _toggleLamp,
-              ),
-            ),
-          ),
-        AnimatedPositioned(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
-          top: page == 0 ? geo.nextTop(_set.cursorRow) : geo.buttonTop,
-          right: LamplightGeo.margin,
-          child: PaperButton(
-            key: page == _page ? LamplightKeys.next : null,
-            machine: _machine,
-            label: page == 2 ? 'Begin' : 'Next',
-            onTap: () => _go(page + 1),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _introControls(LamplightGeo geo, LamplightState state) => AnimatedBuilder(
-    animation: _slide,
-    builder: (_, _) {
-      final t = _slide.value;
-      final way = _page >= _from ? 1 : -1;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          if (t < 1 && _from < _desk)
-            Transform.translate(
-              offset: Offset(-t * geo.width * way, 0),
-              child: IgnorePointer(child: _controlsOf(_from, geo, state)),
-            ),
-          if (_page < _desk)
-            Transform.translate(
-              offset: Offset((1 - t) * geo.width * way, 0),
-              child: _controlsOf(_page, geo, state),
-            ),
-        ],
-      );
-    },
   );
 
   Widget _deskBar(LamplightGeo geo, LamplightState state) {
@@ -832,17 +664,14 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
       top: geo.top - 24,
       left: 0,
       right: 0,
-      child: FadeTransition(
-        opacity: CurvedAnimation(parent: _slide, curve: const Interval(0.45, 1)),
-        child: DeskBar(
-          machine: _machine,
-          inBox: _inBox,
-          count: count,
-          caption: caption,
-          dark: state.dark,
-          onBox: _inBox ? _leaveBox : _openBox,
-          onLamp: _toggleLamp,
-        ),
+      child: DeskBar(
+        machine: _machine,
+        inBox: _inBox,
+        count: count,
+        caption: caption,
+        dark: state.dark,
+        onBox: _inBox ? _leaveBox : _openBox,
+        onLamp: _toggleLamp,
       ),
     );
   }
@@ -863,12 +692,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
             child: _torn == null
-                ? TypedLink(
-                    key: const ValueKey('replay'),
-                    machine: _machine,
-                    text: 'Replay intro',
-                    onTap: _replay,
-                  )
+                ? const SizedBox.shrink()
                 : TypedLink(
                     key: const ValueKey('undo'),
                     machine: _machine,
@@ -912,7 +736,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
         ),
       ),
       child: IgnorePointer(
-        ignoring: !_typing,
+        ignoring: _inBox,
         child: RepaintBoundary(
           child: LampKeyboard(
             machine: _machine,

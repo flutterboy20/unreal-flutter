@@ -3,8 +3,6 @@ import 'package:flutter/animation.dart';
 /// Timings measured from the reference at 30 fps. See spec.md.
 abstract final class LamplightMotion {
   // Reference
-  static const page = Duration(milliseconds: 380);
-  static const Curve pageCurve = Curves.easeInOutCubic;
   static const keyboard = Duration(milliseconds: 240);
   static const Curve keyboardCurve = Curves.easeOut;
   static const typingIdle = Duration(milliseconds: 450);
@@ -21,8 +19,6 @@ abstract final class LamplightMotion {
   static const lampCatch = 620.0;
 
   // Polish
-  static const retype = Duration(milliseconds: 420);
-  static const arrow = Duration(milliseconds: 520);
   static const box = Duration(milliseconds: 560);
   static const Curve boxCurve = Cubic(0.5, 0.0, 0.1, 1.0);
   static const file = Duration(milliseconds: 420);
