@@ -28,6 +28,8 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/contact-files/
+    - assets/designs/contact-files/sounds/
     - assets/designs/postcard-rack/
     - assets/designs/postcard-rack/sounds/
     - assets/designs/lamplight/
