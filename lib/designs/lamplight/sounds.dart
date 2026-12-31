@@ -3,22 +3,42 @@ import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 
+/// Every sound the machine makes. [takes] is the number of recordings of it:
+/// real type bars never land the same way twice.
 enum LampSound {
-  key1('key1', 3),
-  key2('key2', 3),
-  key3('key3', 3),
-  space('space', 2),
-  bell('bell', 1),
-  carriageReturn('return', 1),
-  lamp('lamp', 2),
-  paper('paper', 1);
+  key(6),
+  space(2),
+  erase(3),
 
-  const LampSound(this.file, this.voices);
+  /// Paper roller clicking over by one line.
+  roller(2),
+  bell(1),
 
-  final String file;
+  /// Carriage return, with the thud at the stop.
+  carriageReturn(1, 'return'),
+  lamp(1),
 
-  /// Players kept ready, so fast repeats overlap instead of cutting off.
-  final int voices;
+  /// Page pulled out of the machine.
+  pull(1),
+
+  /// Page wound into the machine.
+  feed(1),
+
+  /// One card flicked past in the box.
+  flip(3),
+
+  /// Stack of paper sliding.
+  slide(1),
+
+  /// Page torn up.
+  tear(1);
+
+  const LampSound(this.takes, [this._file]);
+
+  final int takes;
+  final String? _file;
+
+  String asset(int take) => 'designs/lamplight/sounds/${_file ?? name}${take + 1}.wav';
 }
 
 /// Short, preloaded typewriter sounds. Every failure is silent: a browser that
@@ -26,55 +46,53 @@ enum LampSound {
 class LamplightSounds {
   bool muted = false;
 
-  final _voices = <LampSound, List<AudioPlayer>>{};
-  final _next = <LampSound, int>{};
+  final _players = <LampSound, List<AudioPlayer>>{};
+  final _last = <LampSound, int>{};
   final _random = math.Random();
   bool _disposed = false;
 
   Future<void> load() async {
     try {
       await AudioPlayer.global.setAudioContext(
-        // Keep the user's music playing, and stay quiet in silent mode.
-        AudioContextConfig(
-          focus: AudioContextConfigFocus.mixWithOthers,
-          respectSilence: true,
-        ).build(),
+        // Media volume, on top of the user's music. Following the ringer
+        // instead would silence typing on a muted phone, and Android's screen
+        // recorder leaves ringer sounds out of the video.
+        AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build(),
       );
     } catch (_) {}
-    await Future.wait([for (final s in LampSound.values) _prepare(s)]);
+    await Future.wait([
+      for (final s in LampSound.values)
+        for (var take = 0; take < s.takes; take++) _prepare(s, take),
+    ]);
   }
 
-  Future<void> _prepare(LampSound sound) async {
-    for (var i = 0; i < sound.voices; i++) {
-      if (_disposed) return;
-      final player = AudioPlayer();
-      try {
-        await player.setPlayerMode(PlayerMode.lowLatency);
-        await player.setReleaseMode(ReleaseMode.stop);
-        await player.setSource(AssetSource('designs/lamplight/sounds/${sound.file}.wav'));
-        if (_disposed) {
-          unawaited(player.dispose());
-          return;
-        }
-        (_voices[sound] ??= []).add(player);
-      } catch (_) {
-        unawaited(player.dispose().catchError((_) {}));
+  Future<void> _prepare(LampSound sound, int take) async {
+    final player = AudioPlayer();
+    try {
+      await player.setPlayerMode(PlayerMode.lowLatency);
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.setSource(AssetSource(sound.asset(take)));
+      if (!_disposed) {
+        (_players[sound] ??= []).add(player);
+        return;
       }
-    }
+    } catch (_) {}
+    unawaited(player.dispose().catchError((_) {}));
   }
-
-  void key() => play(
-    const [LampSound.key1, LampSound.key2, LampSound.key3][_random.nextInt(3)],
-    volume: 0.7 + _random.nextDouble() * 0.3,
-  );
 
   void play(LampSound sound, {double volume = 1}) {
-    final voices = _voices[sound];
-    if (muted || voices == null || voices.isEmpty) return;
-    final i = _next[sound] ?? 0;
-    _next[sound] = i + 1;
-    unawaited(_start(voices[i % voices.length], volume));
+    final players = _players[sound];
+    if (muted || players == null || players.isEmpty) return;
+    // Moves on by one or two takes, so the order isn't heard but a take has
+    // time to ring out before it is needed again.
+    final skip = players.length > 3 ? _random.nextInt(2) : 0;
+    final i = ((_last[sound] ?? -1) + 1 + skip) % players.length;
+    _last[sound] = i;
+    unawaited(_start(players[i], volume));
   }
+
+  /// A letter, struck a little harder or softer each time.
+  void key() => play(LampSound.key, volume: 0.78 + _random.nextDouble() * 0.22);
 
   Future<void> _start(AudioPlayer player, double volume) async {
     try {
@@ -86,11 +104,11 @@ class LamplightSounds {
 
   void dispose() {
     _disposed = true;
-    for (final voices in _voices.values) {
-      for (final p in voices) {
+    for (final players in _players.values) {
+      for (final p in players) {
         unawaited(p.dispose().catchError((_) {}));
       }
     }
-    _voices.clear();
+    _players.clear();
   }
 }

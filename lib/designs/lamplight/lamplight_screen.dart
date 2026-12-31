@@ -62,6 +62,9 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
   TypedPage? _torn;
   double _pullFrom = 0;
 
+  /// Line the roller last clicked at while the paper is dragged.
+  int _rolled = 0;
+
   @override
   void initState() {
     super.initState();
@@ -219,10 +222,12 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
     final geo = _geo;
     if (geo == null || _inBox || _set.text.isEmpty || _filing.isAnimating) return;
     _touchLed();
+    final oldRow = _set.cursorRow;
     setState(() => _setText(_set.text.substring(0, _set.text.length - 1)));
     _keep(_set.text);
     _machine.step(geo.columnX(_set.cursorColumn), _set.cursorRow.toDouble());
-    _sounds.play(LampSound.space, volume: 0.6);
+    _sounds.play(LampSound.erase, volume: 0.9);
+    if (_set.cursorRow < oldRow) _sounds.play(LampSound.roller);
   }
 
   Future<void> _face(String face) async {
@@ -310,7 +315,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
       final t = (m.carriage.value - geo.scrubMin) / (geo.scrubMax - geo.scrubMin);
       final before = m.scrub.target.round();
       m.scrub.target = t.clamp(0.0, 1.0) * (_filed.length - 1);
-      if (m.scrub.target.round() != before) HapticFeedback.selectionClick();
+      if (m.scrub.target.round() != before) _flipped();
     }
     m.wake();
   }
@@ -339,6 +344,11 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
       dy = math.min(next, 0);
     }
     if (dy != 0) m.pull.jump(math.min(m.pull.value + dy * 0.66, 0));
+    final line = ((m.scroll.value + m.pull.value) / LamplightGeo.line).round();
+    if (line != _rolled) {
+      _rolled = line;
+      _sounds.play(LampSound.roller, volume: 0.7);
+    }
     m.wake();
   }
 
@@ -360,7 +370,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
   /// The pulled sheet leaves through the top and a blank one is waiting.
   Future<void> _filePage() async {
     HapticFeedback.mediumImpact();
-    _sounds.play(LampSound.paper);
+    _sounds.play(LampSound.pull);
     _pullFrom = _machine.pull.value;
     _machine.glide(_geo!.columnX(0));
     await _filing.forward(from: 0);
@@ -397,7 +407,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
       ..pull.target = 0
       ..scroll.target = 0;
     unawaited(_keyboard.reverse());
-    _sounds.play(LampSound.paper);
+    _sounds.play(LampSound.slide);
     _machine.glide(_scrubX(m.scrub.target));
     await _open.reverse();
   }
@@ -415,7 +425,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
     _machine
       ..feed.jump(_set.cursorRow.toDouble())
       ..glide(_geo!.columnX(_set.cursorColumn));
-    _sounds.play(LampSound.paper);
+    _sounds.play(LampSound.feed);
     _saveSoon();
     await _open.forward();
     if (!mounted) return;
@@ -443,15 +453,24 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
     final m = _machine;
     final before = m.scrub.value.round();
     m.scrub.jump((m.scrub.value + d.delta.dy / 92).clamp(-0.25, math.max(_filed.length - 0.75, 0)));
-    if (m.scrub.value.round() != before) HapticFeedback.selectionClick();
+    if (m.scrub.value.round() != before) _flipped();
     m
       ..carriage.value = _scrubX(m.scrub.value)
       ..carriage.target = _scrubX(m.scrub.value)
       ..wake();
   }
 
-  void _dropDeck(DragEndDetails d) =>
-      _snapScrub(_machine.scrub.value + d.velocity.pixelsPerSecond.dy / 900);
+  void _dropDeck(DragEndDetails d) {
+    final before = _machine.scrub.value.round();
+    _snapScrub(_machine.scrub.value + d.velocity.pixelsPerSecond.dy / 900);
+    if (_machine.scrub.target.round() != before) _flipped();
+  }
+
+  /// Another card came to the front of the box.
+  void _flipped() {
+    HapticFeedback.selectionClick();
+    _sounds.play(LampSound.flip);
+  }
 
   void _dragCard(DragUpdateDetails d) {
     if (_open.isAnimating || _filed.isEmpty) return;
@@ -475,7 +494,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
       ..toss.target = way * _geo!.width * 1.5
       ..wake();
     HapticFeedback.mediumImpact();
-    _sounds.play(LampSound.paper);
+    _sounds.play(LampSound.tear);
     await Future<void>.delayed(const Duration(milliseconds: 170));
     if (!mounted || !_inBox) return;
     final i = m.scrub.target.round().clamp(0, _filed.length - 1);
@@ -520,7 +539,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
         ..toss.target = 0;
       _snapScrub(i.toDouble());
     });
-    _sounds.play(LampSound.paper);
+    _sounds.play(LampSound.slide);
     _saveSoon();
   }
 
@@ -531,7 +550,7 @@ class _LamplightScreenState extends State<LamplightScreen> with TickerProviderSt
     if ((i - _machine.scrub.value).abs() < 0.5) {
       _insert(i);
     } else {
-      HapticFeedback.selectionClick();
+      _flipped();
       _snapScrub(i.toDouble());
     }
   }

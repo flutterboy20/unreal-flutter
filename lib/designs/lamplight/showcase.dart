@@ -13,10 +13,15 @@ abstract final class LamplightKeys {
   static Key key(String id) => ValueKey('lamplight/key/$id');
 }
 
-/// Types [text] at a human pace. Upper case comes from the automatic shift.
+/// Types [text] at a human pace, '<' erases. Upper case comes from the automatic
+/// shift.
 Future<void> _type(ShowcaseDriver d, String text) async {
   for (final c in text.split('')) {
-    final id = c == ' ' ? 'space' : c.toLowerCase();
+    final id = switch (c) {
+      ' ' => 'space',
+      '<' => 'backspace',
+      _ => c.toLowerCase(),
+    };
     await d.quickTap(LamplightKeys.key(id), holdMs: 46, gapMs: 34);
   }
   d.pointer.value = null;
@@ -25,14 +30,18 @@ Future<void> _type(ShowcaseDriver d, String text) async {
 /// Scripted demo for screen recordings: the gallery's play button, or
 /// /d/lamplight?autoplay=1&loop=1.
 /// Type past the end of a line, light the lamp and sweep it in one hold, type
-/// on by its light, file the page, look through the box, back to daylight.
+/// on by its light, fix a typo, file the page, look through the box, back to daylight.
 Future<void> showcase(ShowcaseDriver d) async {
   await d.wait(450);
   await _type(d, 'This is sooooooo cool');
   await d.wait(450);
   await d.drag(LamplightKeys.capsule, const Offset(175, 0), holdMs: 1050, ms: 850);
   await d.wait(650);
-  await _type(d, ' at night');
+  await _type(d, ' at nite');
+  await d.wait(260);
+  await _type(d, '<<');
+  await d.wait(160);
+  await _type(d, 'ght');
   await d.wait(450);
   await d.drag(LamplightKeys.paper, const Offset(0, -190), ms: 520, from: const Alignment(0.45, -0.3));
   await d.wait(800);

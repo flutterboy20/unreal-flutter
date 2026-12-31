@@ -87,7 +87,7 @@ class PageStore {
         ],
         current: json['current'] as int?,
         dark: json['dark'] as bool? ?? false,
-        muted: json['muted'] as bool? ?? false,
+        muted: json['quiet'] as bool? ?? false,
       );
     } catch (_) {
       return LamplightState.fresh();
@@ -104,7 +104,9 @@ class PageStore {
           'pages': [for (final p in s.pages) if (!p.isBlank) p.toJson()],
           'current': s.current,
           'dark': s.dark,
-          'muted': s.muted,
+          // Not 'muted': builds that wrote it were silent on most phones, so a
+          // mute saved back then shouldn't hide the sounds now.
+          'quiet': s.muted,
         }),
       );
     } catch (_) {
