@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../../core/showcase/showcase_driver.dart';
@@ -13,16 +15,17 @@ abstract final class LamplightKeys {
   static Key key(String id) => ValueKey('lamplight/key/$id');
 }
 
-/// Types [text] at a human pace, '<' erases. Upper case comes from the automatic
-/// shift.
+/// Types [text] in the uneven rhythm of a person at a typewriter, '<' erases.
+/// Upper case comes from the automatic shift.
 Future<void> _type(ShowcaseDriver d, String text) async {
+  final rhythm = math.Random(text.length);
   for (final c in text.split('')) {
     final id = switch (c) {
       ' ' => 'space',
       '<' => 'backspace',
       _ => c.toLowerCase(),
     };
-    await d.quickTap(LamplightKeys.key(id), holdMs: 46, gapMs: 34);
+    await d.quickTap(LamplightKeys.key(id), holdMs: 52, gapMs: 50 + rhythm.nextInt(60));
   }
   d.pointer.value = null;
 }

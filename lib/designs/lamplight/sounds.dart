@@ -3,11 +3,14 @@ import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 
-/// Every sound the machine makes. [takes] is the number of recordings of it:
-/// real type bars never land the same way twice.
+/// Every sound the machine makes, cut from CC0 recordings: an Olivetti Lettera 22
+/// by keithpeter (freesound.org/s/123344), and the bell of a Hermes Precisa 305 by
+/// Joseph Sardin (bigsoundbank.com). [flip], [slide] and [tear] are synthesized.
+/// [takes] is the number of versions of a sound: real type bars never land the
+/// same way twice.
 enum LampSound {
-  key(6),
-  space(2),
+  key(8),
+  space(3),
   erase(3),
 
   /// Paper roller clicking over by one line.
@@ -92,7 +95,7 @@ class LamplightSounds {
   }
 
   /// A letter, struck a little harder or softer each time.
-  void key() => play(LampSound.key, volume: 0.78 + _random.nextDouble() * 0.22);
+  void key() => play(LampSound.key, volume: 0.84 + _random.nextDouble() * 0.16);
 
   Future<void> _start(AudioPlayer player, double volume) async {
     try {
