@@ -1,4 +1,5 @@
 import '../core/design_entry.dart';
+import 'card_toss/design.dart' as card_toss;
 import 'contact_files/design.dart' as contact_files;
 import 'postcard_rack/design.dart' as postcard_rack;
 import 'lamplight/design.dart' as lamplight;
@@ -20,6 +21,7 @@ import 'needle_drop/design.dart' as needle_drop;
 
 /// Every design in the gallery, newest first.
 final List<DesignEntry> designs = [
+  card_toss.entry,
   contact_files.entry,
   postcard_rack.entry,
   lamplight.entry,

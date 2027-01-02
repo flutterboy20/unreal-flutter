@@ -28,6 +28,8 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/designs/card-toss/
+    - assets/designs/card-toss/sounds/
     - assets/designs/contact-files/
     - assets/designs/contact-files/sounds/
     - assets/designs/postcard-rack/
@@ -53,6 +55,7 @@ flutter:
     - assets/designs/needle-drop/
   uses-material-design: true
   shaders:
+    - shaders/card_toss/silk.frag
     - shaders/gyro_portal/portal.frag
     - shaders/lamplight/lamp.frag
   fonts:
